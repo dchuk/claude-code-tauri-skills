@@ -1,18 +1,11 @@
 ---
 name: testing-tauri-apps
-description: Guides developers through testing Tauri applications including unit testing with mock runtime, mocking Tauri APIs, WebDriver end-to-end testing with Selenium and WebdriverIO, and CI integration with GitHub Actions.
+description: "Guides developers through testing Tauri applications including unit testing with mock runtime, mocking Tauri APIs, WebDriver end-to-end testing with Selenium and WebdriverIO, and CI integration with GitHub Actions. Use when the user asks about testing Tauri apps, writing tests for Tauri commands, setting up e2e testing for desktop apps, or configuring CI pipelines for Tauri projects."
 ---
 
 # Testing Tauri Applications
 
 This skill covers testing strategies for Tauri v2 applications: unit testing with mocks, end-to-end testing with WebDriver, and CI integration.
-
-## Testing Approaches Overview
-
-Tauri supports two primary testing methodologies:
-
-1. **Unit/Integration Testing** - Uses a mock runtime without executing native webview libraries
-2. **End-to-End Testing** - Uses WebDriver protocol for browser automation
 
 ## Mocking Tauri APIs
 
@@ -139,6 +132,8 @@ WebDriver testing uses `tauri-driver` to automate Tauri applications.
 cargo install tauri-driver --locked
 ```
 
+**Verify:** `tauri-driver --version` should print the installed version.
+
 ### Platform Dependencies
 
 ```bash
@@ -225,6 +220,10 @@ export const config = {
   afterSession: () => tauriDriver?.kill(),
 };
 ```
+
+**Verify before running tests:** `curl http://127.0.0.1:4444/status` should return a JSON response confirming tauri-driver is listening.
+
+**Verify after building:** The binary should exist at `src-tauri/target/debug/<app-name>`.
 
 ### WebdriverIO Test Example
 
@@ -381,19 +380,19 @@ jobs:
 ## Best Practices
 
 ### Mock Testing
-- Always call `clearMocks()` in `afterEach` to prevent state leakage
-- Use spies to verify IPC calls were made correctly
+- Call `clearMocks()` in `afterEach` to prevent state leakage
+- Use spies to verify IPC calls
 - Mock at the right level: IPC for commands, windows for multi-window logic
 
 ### WebDriver Testing
-- Use debug builds for faster iteration during development
-- Set appropriate timeouts as Tauri apps may need time to initialize
-- Wait for elements explicitly rather than using implicit waits
-- Keep tests independent so each test works in isolation
+- Use debug builds for faster iteration
+- Set explicit timeouts; Tauri apps may need time to initialize
+- Prefer explicit waits over implicit waits
+- Keep tests independent and isolated
 
 ### CI Integration
-- Use `xvfb-run` on Linux for headless WebDriver testing
-- Match Edge Driver version on Windows to avoid connection issues
+- Use `xvfb-run` on Linux for headless testing
+- Match Edge Driver version on Windows
 - Build the app before running WebDriver tests
 - Run unit tests before e2e tests to catch issues early
 

@@ -1,19 +1,25 @@
 ---
 name: developing-tauri-plugins
-description: Guides the user through Tauri plugin development, including creating plugin extensions, configuring permissions, and building mobile plugins for iOS and Android platforms.
+description: "Scaffolds Tauri v2 plugins with `tauri plugin new`, implements Rust commands with desktop/mobile split, configures plugin permissions in TOML, writes Kotlin and Swift native bindings for Android and iOS. Use when creating or extending Tauri plugins, configuring plugin permissions, writing platform-specific native code, or building Tauri plugins for mobile platforms."
 ---
 
 # Developing Tauri Plugins
 
-Tauri plugins extend application functionality through modular Rust crates with optional JavaScript bindings and native mobile implementations.
+## Workflow
+
+1. **Scaffold plugin** — `tauri plugin new`
+2. **Implement Rust commands** — desktop/mobile split in `commands.rs`, `desktop.rs`, `mobile.rs`
+3. **Add permissions** — define TOML permission files and `build.rs`
+4. **Write JS bindings** — TypeScript API in `guest-js/index.ts`
+5. **Add mobile code** (optional) — Kotlin for Android, Swift for iOS
+6. **Register and test** — wire into `tauri::Builder`, verify from frontend
 
 ## Plugin Architecture
 
-A complete plugin includes:
-- **Rust crate** (`tauri-plugin-{name}`) - Core logic
-- **JavaScript bindings** (`@scope/plugin-{name}`) - NPM package
-- **Android library** (Kotlin) - Optional
-- **iOS package** (Swift) - Optional
+- **Rust crate** (`tauri-plugin-{name}`) — core logic
+- **JavaScript bindings** (`@scope/plugin-{name}`) — NPM package
+- **Android library** (Kotlin) — optional
+- **iOS package** (Swift) — optional
 
 ## Creating a Plugin
 
@@ -68,16 +74,12 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 
 ```rust
 use serde::Deserialize;
-
 #[derive(Debug, Deserialize)]
 pub struct Config { pub timeout: Option<u64>, pub enabled: bool }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R, Config> {
     Builder::<R, Config>::new("my-plugin")
-        .setup(|app, api| {
-            let config = api.config();
-            Ok(())
-        })
+        .setup(|app, api| { let config = api.config(); Ok(()) })
         .build()
 }
 ```
@@ -87,7 +89,6 @@ pub fn init<R: Runtime>() -> TauriPlugin<R, Config> {
 ```rust
 use tauri::{command, ipc::Channel, Runtime, State};
 use crate::{MyPluginState, Result};
-
 #[command]
 pub async fn do_something<R: Runtime>(
     state: State<'_, MyPluginState<R>>, input: String,
@@ -107,9 +108,7 @@ pub async fn upload<R: Runtime>(path: String, on_progress: Channel<u32>) -> Resu
 ```rust
 use tauri::{AppHandle, Runtime};
 use crate::Result;
-
 pub struct MyPlugin<R: Runtime> { app: AppHandle<R> }
-
 impl<R: Runtime> MyPlugin<R> {
     pub fn new(app: &AppHandle<R>, _api: tauri::plugin::PluginApi<R, ()>) -> Result<Self> {
         Ok(Self { app: app.clone() })
@@ -126,10 +125,8 @@ impl<R: Runtime> MyPlugin<R> {
 use tauri::{AppHandle, Runtime};
 use serde::{Deserialize, Serialize};
 use crate::Result;
-
 #[derive(Serialize)] struct MobileRequest { value: String }
 #[derive(Deserialize)] struct MobileResponse { result: String }
-
 pub struct MyPlugin<R: Runtime> { app: AppHandle<R> }
 
 impl<R: Runtime> MyPlugin<R> {
@@ -149,7 +146,6 @@ impl<R: Runtime> MyPlugin<R> {
 
 ```rust
 use serde::{Serialize, Serializer};
-
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("IO error: {0}")] Io(#[from] std::io::Error),
@@ -163,6 +159,8 @@ impl Serialize for Error {
 pub type Result<T> = std::result::Result<T, Error>;
 ```
 
+> **Verify:** Run `cargo build` in the plugin crate directory. The Rust plugin code should compile without errors before proceeding to permissions.
+
 ## Lifecycle Events
 
 ```rust
@@ -170,7 +168,7 @@ Builder::new("my-plugin")
     .setup(|app, api| { Ok(()) })                    // Plugin init
     .on_navigation(|window, url| url.scheme() != "dangerous")  // Block nav
     .on_webview_ready(|window| {})                   // Window created
-    .on_event(|app, event| { match event { tauri::RunEvent::Exit => {} _ => {} }})
+    .on_event(|app, event| { match event { tauri::RunEvent::Exit => {} _ => {} } })
     .on_drop(|app| {})                               // Cleanup
     .build()
 ```
@@ -199,17 +197,14 @@ export async function upload(path: string, onProgress: (p: number) => void): Pro
 [default]
 description = "Default permissions"
 permissions = ["allow-do-something"]
-
 [[permission]]
 identifier = "allow-do-something"
 description = "Allows do_something command"
 commands.allow = ["do_something"]
-
 [[permission]]
 identifier = "allow-upload"
 description = "Allows upload command"
 commands.allow = ["upload"]
-
 [[set]]
 identifier = "full-access"
 description = "Full plugin access"
@@ -228,7 +223,6 @@ fn main() { tauri_plugin::Builder::new(COMMANDS).build(); }
 ```rust
 use tauri::ipc::CommandScope;
 use serde::Deserialize;
-
 #[derive(Debug, Deserialize)]
 pub struct PathScope { pub path: String }
 
@@ -241,21 +235,16 @@ pub async fn read_file(path: String, scope: CommandScope<'_, PathScope>) -> Resu
 }
 ```
 
+> **Verify:** Run `cargo tauri build` in the host application. Permissions should auto-generate without errors. Check that `build.rs` lists all command names.
+
 ## Android Plugin (Kotlin)
 
 ```kotlin
 package com.example.myplugin
-
 import android.app.Activity
-import app.tauri.annotation.Command
-import app.tauri.annotation.InvokeArg
-import app.tauri.annotation.TauriPlugin
-import app.tauri.plugin.Invoke
-import app.tauri.plugin.JSObject
-import app.tauri.plugin.Plugin
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import app.tauri.annotation.*
+import app.tauri.plugin.*
+import kotlinx.coroutines.*
 
 @InvokeArg
 class DoSomethingArgs {
@@ -290,14 +279,12 @@ class MyPlugin(private val activity: Activity) : Plugin(activity) {
 }
 ```
 
-### Android Events & JNI
+### Android Events, JNI & Page Size
 
 ```kotlin
-// Emit event
-trigger("dataReceived", JSObject().apply { put("data", "value") })
+trigger("dataReceived", JSObject().apply { put("data", "value") })  // Emit event
 
-// Lifecycle
-override fun onNewIntent(intent: Intent) {
+override fun onNewIntent(intent: Intent) {  // Lifecycle
     trigger("newIntent", JSObject().apply { put("action", intent.action) })
 }
 
@@ -305,6 +292,10 @@ override fun onNewIntent(intent: Intent) {
 companion object { init { System.loadLibrary("my_plugin") } }
 external fun processData(input: String): String  // Java_com_example_myplugin_MyPlugin_processData
 ```
+
+> **16KB page size (NDK < 28):** Add to `.cargo/config.toml`:
+> `[target.aarch64-linux-android]`
+> `rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]`
 
 ## iOS Plugin (Swift)
 
@@ -333,7 +324,6 @@ func initPlugin() -> Plugin { return MyPlugin() }
 
 ```swift
 import AVFoundation
-
 class MyPlugin: Plugin {
     @objc override func checkPermissions(_ invoke: Invoke) {
         var result: [String: String] = [:]
@@ -344,7 +334,6 @@ class MyPlugin: Plugin {
         }
         invoke.resolve(result)
     }
-
     @objc override func requestPermissions(_ invoke: Invoke) {
         AVCaptureDevice.requestAccess(for: .video) { _ in self.checkPermissions(invoke) }
     }
@@ -354,13 +343,11 @@ class MyPlugin: Plugin {
 ### iOS Events & FFI
 
 ```swift
-// Emit event
-trigger("dataReceived", data: ["data": "value"])
+trigger("dataReceived", data: ["data": "value"])  // Emit event
 
 // Call Rust via FFI
 @_silgen_name("process_data_ffi")
 private static func processDataFFI(_ input: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
-
 @objc public func hybrid(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(DoSomethingArgs.self)
     guard let ptr = MyPlugin.processDataFFI(args.value) else { invoke.reject("FFI failed"); return }
@@ -371,7 +358,7 @@ private static func processDataFFI(_ input: UnsafePointer<CChar>) -> UnsafeMutab
 
 ## Using the Plugin
 
-### Register (src-tauri/src/lib.rs)
+**Register** in `src-tauri/src/lib.rs`:
 
 ```rust
 pub fn run() {
@@ -382,19 +369,19 @@ pub fn run() {
 }
 ```
 
-### Configure (tauri.conf.json)
+**Configure** in `tauri.conf.json`:
 
 ```json
 { "plugins": { "my-plugin": { "timeout": 60, "enabled": true } } }
 ```
 
-### Permissions (capabilities/default.json)
+**Permissions** in `capabilities/default.json`:
 
 ```json
 { "identifier": "default", "windows": ["main"], "permissions": ["my-plugin:default"] }
 ```
 
-### Frontend Usage
+**Frontend usage:**
 
 ```typescript
 import { doSomething, upload } from '@myorg/plugin-my-plugin';
@@ -402,19 +389,21 @@ const result = await doSomething('hello');
 await upload('/path/to/file', (p) => console.log(`${p}%`));
 ```
 
+## Testing and Verification
+
+1. **Rust compilation:** `cargo build` in the plugin crate — confirms commands, types, and error handling compile
+2. **Permission generation:** `cargo tauri build` in the host app — confirms `build.rs` generates permission files
+3. **Frontend invocation:** Call an exported function from JavaScript and confirm the response:
+   ```typescript
+   const result = await doSomething('test');
+   console.assert(result !== undefined, 'Plugin command returned a result');
+   ```
+4. **Mobile round-trip** (if applicable): Run on an Android emulator or iOS simulator and invoke a command that hits native code via `run_mobile_plugin`
+
 ## Best Practices
 
 - Separate platform code in `desktop.rs` and `mobile.rs`
 - Use `thiserror` for structured error handling
 - Use async for I/O operations; request only necessary permissions
-- Android: Commands run on main thread - use coroutines for blocking work
+- Android: Commands run on main thread — use coroutines for blocking work
 - iOS: Clean up FFI resources properly; use `invoke.reject()`/`invoke.resolve()`
-
-## Android 16KB Page Size
-
-For NDK < 28, add to `.cargo/config.toml`:
-
-```toml
-[target.aarch64-linux-android]
-rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
-```

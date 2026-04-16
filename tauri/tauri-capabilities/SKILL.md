@@ -1,28 +1,28 @@
 ---
 name: configuring-tauri-capabilities
-description: Guides users through configuring Tauri capabilities for security and access control, covering capability files, permissions, per-window security boundaries, and platform-specific configurations.
+description: "Creates and edits Tauri capability JSON files, configures plugin permissions and per-window access control, and sets up platform-specific security boundaries. Use when working with capability.json, Tauri allowlist, IPC permissions, plugin access, Tauri security config, or per-window access control."
 ---
 
 # Tauri Capabilities Configuration
 
-Capabilities are Tauri's permission management system that granularly controls which APIs and commands the frontend can access. They define security boundaries by specifying which permissions apply to which windows or webviews.
+## Workflow
 
-## What Are Capabilities?
+Follow this sequence when configuring capabilities:
 
-Capabilities serve as the bridge between permissions and windows/webviews. They:
+1. **Create capability file** in `src-tauri/capabilities/` (JSON or TOML)
+2. **Define permissions** — assign plugin and core permissions to target windows
+3. **Build project** — run `cargo tauri build` or `cargo tauri dev` to generate schemas
+4. **Verify** — confirm denied APIs return errors in the frontend console
 
-- Define which permissions are granted or denied for specific windows
-- Enable developers to minimize the impact of frontend compromises
-- Create security boundaries based on window labels (not titles)
-- Support platform-specific targeting (desktop vs mobile)
-
-## Capability File Location
-
-Capability files reside in `src-tauri/capabilities/` and use JSON or TOML format.
+**Validation checkpoints:**
+- `cargo tauri build` succeeds without capability errors
+- Permitted APIs respond correctly from the target window
+- Denied APIs return permission errors in the frontend console
+- Window labels in capabilities match labels in Rust window creation code
 
 ## Capability File Structure
 
-A capability file contains:
+Capability files reside in `src-tauri/capabilities/` and use JSON or TOML format. All files in this directory are automatically enabled unless explicitly configured in `tauri.conf.json`.
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -56,9 +56,7 @@ Create `src-tauri/capabilities/main.json`:
 }
 ```
 
-## Default Capabilities
-
-All capabilities in `src-tauri/capabilities/` are automatically enabled by default. No additional configuration is required.
+## Default vs Explicit Capability Loading
 
 To explicitly control which capabilities are active, configure them in `tauri.conf.json`:
 
@@ -88,18 +86,6 @@ src-tauri/
     settings.json
 ```
 
-Reference by identifier in `tauri.conf.json`:
-
-```json
-{
-  "app": {
-    "security": {
-      "capabilities": ["main-capability", "editor-capability", "settings-capability"]
-    }
-  }
-}
-```
-
 ### Method 2: Inline Definition
 
 Embed capabilities directly in `tauri.conf.json`:
@@ -111,7 +97,6 @@ Embed capabilities directly in `tauri.conf.json`:
       "capabilities": [
         {
           "identifier": "my-capability",
-          "description": "Capability used for all windows",
           "windows": ["*"],
           "permissions": ["fs:default", "core:window:default"]
         }
@@ -153,16 +138,6 @@ Assign different permissions to different windows using window labels:
   "identifier": "main-capability",
   "windows": ["main"],
   "permissions": ["core:window:default", "fs:default"]
-}
-```
-
-### Multiple Specific Windows
-
-```json
-{
-  "identifier": "editor-capability",
-  "windows": ["editor", "preview"],
-  "permissions": ["fs:read-files", "core:event:default"]
 }
 ```
 
@@ -268,49 +243,7 @@ Target specific platforms using the `platforms` array.
 }
 ```
 
-### Separate Files for Platform Variants
-
-Create platform-specific capability files:
-
-`src-tauri/capabilities/desktop.json`:
-```json
-{
-  "identifier": "desktop-features",
-  "windows": ["main"],
-  "platforms": ["linux", "macOS", "windows"],
-  "permissions": ["global-shortcut:default", "shell:default"]
-}
-```
-
-`src-tauri/capabilities/mobile.json`:
-```json
-{
-  "identifier": "mobile-features",
-  "windows": ["main"],
-  "platforms": ["iOS", "android"],
-  "permissions": ["haptics:default", "biometric:default"]
-}
-```
-
-## Remote API Access
-
-Allow remote URLs to access Tauri commands (use with caution):
-
-```json
-{
-  "$schema": "../gen/schemas/remote-schema.json",
-  "identifier": "remote-capability",
-  "windows": ["main"],
-  "remote": {
-    "urls": ["https://*.example.com"]
-  },
-  "permissions": ["http:default"]
-}
-```
-
-## Custom Capabilities Example
-
-A multi-window application with different permission levels:
+## Multi-Window Application Example
 
 `src-tauri/capabilities/main.json`:
 ```json
@@ -361,32 +294,31 @@ A multi-window application with different permission levels:
 }
 ```
 
-## Security Boundaries
+## Remote API Access
 
-Capabilities protect against:
+Allow remote URLs to access Tauri commands (use with caution):
 
-- Frontend compromise impact
-- Unintended system interface exposure
-- Frontend-to-backend privilege escalation
-
-Capabilities do NOT protect against:
-
-- Malicious Rust code
-- Overly permissive scopes
-- WebView vulnerabilities
+```json
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "remote-capability",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["https://*.example.com"]
+  },
+  "permissions": ["http:default"]
+}
+```
 
 ## Best Practices
 
-1. **Principle of Least Privilege**: Grant only the permissions each window needs
-2. **Separate Capabilities by Window**: Create distinct capability files for different windows
-3. **Use Descriptive Identifiers**: Name capabilities clearly (e.g., `main-window`, `editor-readonly`)
-4. **Document Capabilities**: Include descriptions explaining the purpose
-5. **Review Remote Access**: Carefully audit any remote URL access configurations
-6. **Test Permission Boundaries**: Verify windows cannot access unpermitted APIs
+1. **Least privilege**: Grant only the permissions each window actually needs
+2. **Separate by window**: Create distinct capability files per window role
+3. **Test boundaries**: Verify unpermitted APIs are correctly denied
 
 ## Schema Support
 
-Generated schemas provide IDE autocompletion. Reference them in capability files:
+Reference generated schemas in capability files for IDE autocompletion:
 
 ```json
 {
@@ -394,10 +326,7 @@ Generated schemas provide IDE autocompletion. Reference them in capability files
 }
 ```
 
-Available schemas after build:
-- `desktop-schema.json` - Desktop platforms
-- `mobile-schema.json` - Mobile platforms
-- `remote-schema.json` - Remote access capabilities
+Available schemas after build: `desktop-schema.json`, `mobile-schema.json`, `remote-schema.json`.
 
 ## Troubleshooting
 
