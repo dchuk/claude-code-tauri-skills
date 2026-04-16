@@ -1,19 +1,13 @@
 ---
 name: setting-up-tauri-projects
-description: Helps users create and initialize new Tauri v2 projects for building cross-platform desktop and mobile applications. Covers system prerequisites and setup requirements for macOS, Windows, and Linux. Guides through project creation using create-tauri-app or manual Tauri CLI initialization. Explains project directory structure and configuration files. Supports vanilla JavaScript, TypeScript, React, Vue, Svelte, Angular, SolidJS, and Rust-based frontends.
+description: "Helps users create and initialize new Tauri v2 projects for building cross-platform desktop and mobile applications. Covers system prerequisites and setup requirements for macOS, Windows, and Linux. Guides through project creation using create-tauri-app or manual Tauri CLI initialization. Explains project directory structure and configuration files. Supports vanilla JavaScript, TypeScript, React, Vue, Svelte, Angular, SolidJS, and Rust-based frontends. Use when the user wants to start a new Tauri project, set up Tauri v2, or asks about Tauri project initialization and prerequisites."
 ---
 
 # Setting Up Tauri Projects
 
 ## What is Tauri?
 
-Tauri is a framework for building tiny, fast binaries for all major desktop and mobile platforms. It combines any frontend that compiles to HTML/JS/CSS with Rust for the backend.
-
-**Key characteristics:**
-- Minimal apps can be under 600KB (uses system webview, not bundled browser)
-- Built on Rust for memory, thread, and type safety
-- Supports virtually any frontend framework
-- Cross-platform: Windows, macOS, Linux, iOS, Android
+Tauri is a framework for building tiny, fast cross-platform desktop and mobile applications. It pairs any HTML/JS/CSS frontend with a Rust backend, using the system webview instead of bundling a browser.
 
 ## System Prerequisites
 
@@ -72,6 +66,20 @@ winget install Rustlang.Rustup
 ### Node.js
 
 Required only for JavaScript/TypeScript frontends. Install LTS version from nodejs.org.
+
+### Verify Prerequisites
+
+After installing Rust and Node.js, confirm they are available:
+
+```bash
+# Verify Rust (should show 1.70+)
+rustc --version
+
+# Verify Node.js (should show 18+, only needed for JS/TS frontends)
+node --version
+```
+
+If either command fails or shows an older version, revisit the installation steps above before proceeding.
 
 ### Mobile Development (Optional)
 
@@ -135,6 +143,8 @@ npm install
 npm run tauri dev
 ```
 
+**Verify:** `npm run tauri dev` should compile the Rust backend and open a window displaying your frontend. If the window appears, the project is set up correctly.
+
 ### Method 2: Manual Setup (Existing Projects)
 
 Add Tauri to an existing frontend project.
@@ -159,6 +169,8 @@ npx tauri init
 # 3. Start development
 npx tauri dev
 ```
+
+**Verify:** `npx tauri dev` should compile the Rust backend and open a window with your existing frontend. If the window appears, Tauri integration is working.
 
 ## Project Structure
 
